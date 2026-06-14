@@ -1,31 +1,22 @@
-# SentimentForge — Project Report
+# 🎬 SentimentForge — Sentiment Analysis using Deep Learning
 
-**Project:** Sentiment Analysis using Deep Learning  
-**Dataset:** IMDB Movie Reviews (50,000 samples)  
-**Task:** Binary Sentiment Classification (Positive / Negative)
-
----
-
-## 1. Introduction
-
-Sentiment analysis is a core NLP task with direct applications in customer feedback
-monitoring, brand reputation analysis, and review aggregation. SentimentForge
-implements a complete end-to-end pipeline — from raw text to a deployed web
-application — comparing classical machine learning and deep learning approaches
-on the IMDB benchmark dataset.
+A production-quality NLP project performing binary sentiment classification
+on the IMDB Movie Reviews dataset, comparing classical ML and deep learning approaches.
 
 ---
 
-## 2. Dataset Overview
+## Features
 
-| Property         | Value                        |
-|------------------|------------------------------|
-| Total Samples    | 50,000                       |
-| After Dedup      | 49,582                       |
-| Classes          | Positive / Negative          |
-| Class Balance    | 50% / 50% (perfectly balanced)|
-| Avg Review Length| ~230 words                   |
-| Missing Values   | None                         |
+- End-to-end text preprocessing pipeline (HTML removal, lemmatization, stopword filtering)
+- TF-IDF feature extraction with unigrams and bigrams (50,000 features)
+- Pretrained GloVe 100D word embeddings — **99.2% vocab coverage**
+- Logistic Regression baseline — **90.56% accuracy, 0.9657 ROC-AUC**
+- Deep learning models: LSTM and BiLSTM with frozen GloVe embeddings
+- Statistical model comparison via **McNemar's Hypothesis Test**
+- Comprehensive evaluation: Accuracy, Precision, Recall, F1, ROC-AUC
+- Error analysis: False positives, false negatives, sarcasm & negation patterns
+- Model optimization via joblib serialization — sub-millisecond inference, no GPU required
+- Interactive **Streamlit** web application for real-time sentiment prediction
 
 ---
 
@@ -48,24 +39,61 @@ imdb main/
 ├── README.md
 └── requirements.txt
 ```
----
-
-## 3. Exploratory Data Analysis
-
-Key findings from EDA:
-
-- **Perfectly balanced classes** — no class weighting or oversampling required
-- **HTML noise confirmed** — `<br />` tags present throughout raw reviews; stripping mandatory
-- **Strong discriminative vocabulary** — positive reviews dominated by words like
-  `great`, `best`, `love`; negative by `bad`, `worst`, `waste`
-- **Shared vocabulary challenge** — words like `film`, `movie`, `character` appear
-  heavily in both classes; TF-IDF down-weights these naturally
-- **Bigram signal** — phrases like `highly recommend`, `don't waste` are highly
-  class-discriminative
 
 ---
 
-## 4. Preprocessing Pipeline
+## Installation
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/yourusername/SentimentForge.git
+cd SentimentForge
+
+# 2. Create and activate virtual environment
+python -m venv senti_env
+source senti_env/bin/activate        # Linux/Mac
+senti_env\Scripts\activate           # Windows
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Download NLTK data (run once)
+python -c "import nltk; nltk.download('stopwords'); nltk.download('wordnet')"
+
+# 5. Place data files in data/
+#    - IMDB Dataset.csv      → https://www.kaggle.com/datasets/lakshmi25npathi/imdb-dataset-of-50k-movie-reviews
+#    - glove.6B.100d.txt     → https://nlp.stanford.edu/projects/glove/
+```
+
+---
+
+## Usage
+
+### Run the Notebook
+Open `main.ipynb` in PyCharm or Jupyter and run cells top to bottom.
+
+### Launch Web App
+```bash
+streamlit run app.py
+```
+Navigate to `http://localhost:8501`
+
+---
+
+## Dataset Overview
+
+| Property          | Value                         |
+|-------------------|-------------------------------|
+| Total Samples     | 50,000                        |
+| After Dedup       | 49,582                        |
+| Classes           | Positive / Negative           |
+| Class Balance     | 50% / 50% (perfectly balanced)|
+| Avg Review Length | ~230 words                    |
+| Missing Values    | None                          |
+
+---
+
+## Preprocessing Pipeline
 
 Steps applied in order:
 
@@ -78,10 +106,9 @@ Steps applied in order:
 7. Lemmatize with `WordNetLemmatizer`
 8. Filter tokens shorter than 3 characters
 
-**Library choice:** NLTK over SpaCy — faster on 50K records, no runtime model
-download required, sufficient accuracy for binary classification.
+**Library choice:** NLTK over SpaCy — faster on 50K records, no runtime model download required.
 
-**Splits:**
+**Dataset Splits:**
 
 | Split      | Size   | Percentage |
 |------------|--------|------------|
@@ -93,134 +120,149 @@ All splits stratified on `sentiment`.
 
 ---
 
-## 5. Feature Engineering
+## Feature Engineering
 
 ### TF-IDF
 - 50,000 features, unigrams + bigrams, sublinear TF scaling
+- Fitted on training set only — no data leakage
 - Used exclusively for Logistic Regression baseline
 
 ### GloVe Embeddings
 - Pretrained on 6B tokens, 100-dimensional vectors
 - Vocabulary: 20,000 tokens, max sequence length: 200
-- Coverage: **99.2%** of training vocabulary mapped to GloVe vectors
+- Coverage: **99.2%** of training vocabulary mapped to GloVe vectors (19,835 hits / 164 misses)
 - Used for LSTM and BiLSTM sequence models
 
 ---
 
-## 6. Models
+## Models
 
-### 6.1 Logistic Regression (Baseline)
-- Solver: `saga` (efficient on large sparse matrices)
-- Hyperparameter tuning: GridSearchCV over `C ∈ {0.01, 0.1, 1, 10}`, 5-fold CV
-- Best C: tuned per run
+### Logistic Regression (Baseline)
+- Solver: `saga` — efficient on large sparse TF-IDF matrices
+- Hyperparameter tuning: GridSearchCV over `C ∈ {0.01, 0.1, 1, 10}`, 5-fold CV, F1 scoring
 
-### 6.2 LSTM
-- Embedding (GloVe, frozen) → SpatialDropout(0.2) → LSTM(128) →
-  Dense(64, ReLU) → Dropout(0.3) → Dense(1, Sigmoid)
-- Trainable params: 125,569
+### LSTM
+- Architecture: Embedding (GloVe, frozen) → SpatialDropout(0.2) → LSTM(128) → Dense(64, ReLU) → Dropout(0.3) → Dense(1, Sigmoid)
+- Trainable params: 125,569 | Non-trainable: 2,000,000
 
-### 6.3 BiLSTM
-- Embedding (GloVe, frozen) → SpatialDropout(0.2) → BiLSTM(64×2) →
-  Dense(64, ReLU) → Dropout(0.3) → Dense(1, Sigmoid)
-- Trainable params: 92,801
+### BiLSTM
+- Architecture: Embedding (GloVe, frozen) → SpatialDropout(0.2) → BiLSTM(64×2) → Dense(64, ReLU) → Dropout(0.3) → Dense(1, Sigmoid)
+- Trainable params: 92,801 | Non-trainable: 2,000,000
 
 ### Training Strategy (LSTM & BiLSTM)
-- Optimizer: Adam
-- Batch size: 64, Max epochs: 10
-- Callbacks: EarlyStopping (patience=3), ReduceLROnPlateau (factor=0.5, patience=2),
-  ModelCheckpoint (best val_loss saved)
+- Optimizer: Adam | Batch size: 64 | Max epochs: 10
+- EarlyStopping (patience=3, restores best weights)
+- ReduceLROnPlateau (factor=0.5, patience=2, min_lr=1e-6)
+- ModelCheckpoint (saves best val_loss epoch)
 
 ---
 
-## 7. Results
+## Results
 
 | Model               | Accuracy | Precision | Recall | F1 Score | ROC-AUC |
 |---------------------|----------|-----------|--------|----------|---------|
 | Logistic Regression | 0.9056   | 0.8966    | 0.9178 | 0.9071   | 0.9657  |
-| LSTM                | —        | —         | —      | —        | —       |
-| BiLSTM              | —        | —         | —      | —        | —       |
+| LSTM                | 0.8256   | 0.7555    | 0.6798 | 0.7179   | 0.7578  |
+| BiLSTM              | 0.8635   | 0.8312    | 0.9097 | 0.8606   | 0.9496  |
 
-> Fill in LSTM and BiLSTM rows from your Phase 9 output.
 
 ---
 
-## 8. Error Analysis
+## Error Analysis
 
-Evaluated on BiLSTM predictions (best deep learning model):
+Evaluated on BiLSTM predictions:
 
-| Metric                        | Value |
-|-------------------------------|-------|
-| Total test samples            | 7,438 |
-| Correctly classified          | 6,413 |
-| False Positives               | 688   |
-| False Negatives               | 337   |
-| High-confidence FP (≥80%)     | 312   |
-| High-confidence FN (≥80%)     | 161   |
+| Metric                    | Value |
+|---------------------------|-------|
+| Total test samples        | 7,438 |
+| Correctly classified      | 6,413 |
+| False Positives           | 688   |
+| False Negatives           | 337   |
+| High-confidence FP (≥80%) | 312   |
+| High-confidence FN (≥80%) | 161   |
 
 **Key findings:**
-- FP > FN — model has a slight optimism bias
-- Negation rates (~91%) uniform across correct and misclassified — negation
-  is too common in IMDB reviews to be a strong error signal
-- Sarcasm rate slightly higher in FN (15.1%) vs correct (10.3%) — genuinely
-  positive sarcastic reviews are harder to classify
-- Short reviews show the highest error rates — insufficient context for
-  reliable classification
+- FP > FN — model has a slight optimism bias; more likely to incorrectly predict *positive*
+- Negation rate (~91%) is uniform across FP, FN, and correct — not a strong error differentiator
+- Sarcasm rate higher in FN (15.1% vs 10.3%) — sarcastic positive reviews are the hardest failure mode
+- 312 high-confidence FPs indicate overconfidence on a meaningful subset of negative reviews
 
 ---
 
-## 9. Model Comparison
+## Hypothesis Testing — McNemar's Test
 
-| Model               | Accuracy | Size     | Inference  | Interpretable |
-|---------------------|----------|----------|------------|---------------|
-| Logistic Regression | Best     | ~35 MB   | <1 ms      | Yes           |
-| LSTM                | —        | ~8 MB    | moderate   | No            |
-| BiLSTM              | —        | ~8 MB    | moderate   | No            |
+| Comparison     | Chi-Squared | p-value  | Significant | Winner              |
+|----------------|-------------|----------|-------------|---------------------|
+| LR vs BiLSTM   | 121.5102    | 0.000000 | Yes         | Logistic Regression |
+| LR vs LSTM     | 173.1687    | 0.000000 | Yes         | Logistic Regression |
+| LSTM vs BiLSTM | 12.4261     | 0.000423 | Yes         | BiLSTM              |
 
-**Winner: Logistic Regression** — highest accuracy, fastest inference,
-smallest pipeline footprint, fully interpretable coefficients.
+All three comparisons are statistically significant (α = 0.05).
+**Logistic Regression is the statistically confirmed best model.**
+BiLSTM is statistically better than LSTM.
 
 ---
 
-## 10. Optimization
+## Model Comparison
 
-- Logistic Regression pipeline serialized via `joblib`
-- `lr_model.pkl` + `tfidf.pkl` load in under 1 second
+| Rank | Model               | Accuracy | Size    | Inference  | Interpretable |
+|------|---------------------|----------|---------|------------|---------------|
+| 🥇 1st | Logistic Regression | 90.56%   | ~35 MB  | < 1 ms     | Yes           |
+| 🥈 2nd | BiLSTM              | 86.35%   | ~8 MB   | moderate   | No            |
+| 🥉 3rd | LSTM                | 81.45%   | ~8 MB   | moderate   | No            |
+
+---
+
+## Optimization
+
+- Logistic Regression pipeline serialized via `joblib` (`lr_model.pkl` + `tfidf.pkl`)
 - Sub-millisecond inference per sample on CPU
+- Lossless serialization — predictions match original exactly
 - No GPU required for deployment
 
 ---
 
-## 11. Deployment
+## Deployment
 
-Interactive Streamlit application (`app/app.py`):
+Interactive Streamlit application (`app.py`):
 
 - Real-time sentiment prediction with confidence score
 - Dual probability bar (positive / negative)
-- 4 curated example reviews covering clear positive, clear negative,
-  sarcasm, and mixed sentiment
-- Low-confidence warning for ambiguous predictions (<65%)
-- Full model and project information panel
+- 4 curated example reviews: clear positive, clear negative, sarcasm, mixed sentiment
+- Low-confidence warning for ambiguous predictions (< 65%)
+- Model information and project info panel
 
-Launch: `streamlit run app/app.py`
-
----
-
-## 12. Conclusion
-
-SentimentForge demonstrates that for binary sentiment classification on
-clean, balanced data, a well-tuned classical ML pipeline (TF-IDF +
-Logistic Regression) can match or outperform deep learning models while
-being significantly faster and more deployable. Deep learning models
-(LSTM, BiLSTM) offer better contextual understanding and are better suited
-when data is noisy, multilingual, or requires fine-grained sentiment
-detection.
+```bash
+streamlit run app.py
+```
 
 ---
 
-## 13. Future Work
+## Conclusion
+
+SentimentForge demonstrates that for binary sentiment classification on clean, balanced data,
+a well-tuned classical ML pipeline (TF-IDF + Logistic Regression) can match or outperform
+deep learning models while being significantly faster and more deployable.
+
+McNemar's test statistically confirms Logistic Regression as the superior model (p ≈ 0.000
+vs both LSTM and BiLSTM). Deep learning models underperform likely due to training set size
+(~35K samples) and frozen embeddings. A fine-tuned transformer (DistilBERT / RoBERTa) would
+likely push accuracy to 93–95% and reverse this trend.
+
+---
+
+## Future Work
 
 - Fine-tune **DistilBERT** or **RoBERTa** — expected to push accuracy to 93–95%
 - **Temperature scaling** for confidence calibration — reduce overconfident wrong predictions
 - **Multi-class extension** — predict 1–5 star ratings instead of binary labels
 - **Sarcasm-aware training** — augment dataset with sarcasm-labeled examples
 - **Deploy to Hugging Face Spaces** for public portfolio access
+
+---
+
+## Dataset
+
+[IMDB Dataset of 50K Movie Reviews](https://www.kaggle.com/datasets/lakshmi25npathi/imdb-dataset-of-50k-movie-reviews) — Kaggle, Lakshmi Prasanna
+
+---
