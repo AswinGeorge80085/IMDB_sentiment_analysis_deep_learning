@@ -1,0 +1,23 @@
+# Core
+numpy
+pandas
+scikit-learn
+
+# NLP
+nltk
+beautifulsoup4
+
+# Deep Learning
+tensorflow
+
+# Visualization
+matplotlib
+seaborn
+wordcloud
+
+# Deployment
+streamlit
+
+# Utilities
+joblib
+tqdm
